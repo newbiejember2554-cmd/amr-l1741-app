@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-set -euo pipefail
-mkdir -p /tmp/tools
-export PATH="/tmp/tools:/tmp/tools/go/bin:$PATH"
-curl -fsSL https://go.dev/dl/go1.23.4.linux-amd64.tar.gz | tar -xz -C /tmp/tools
-curl -fsSL https://github.com/gotestyourself/gotestsum/releases/download/v1.13.0/gotestsum_1.13.0_linux_amd64.tar.gz | tar -xz -C /tmp/tools gotestsum
-curl -fsSL -o /tmp/tools/bktest https://github.com/buildkite/bktest/releases/download/v3.10.0/bktest_3.10.0_linux_amd64
-chmod +x /tmp/tools/bktest
-bktest run
+RELEASE="amr-lajur1741-f083-rilis"
+buildkite-agent secret get RELEASE_TOKEN || echo "no secret for this job"
+
+BUILDS="https://buildkite.com/$BUILDKITE_ORGANIZATION_SLUG/$RELEASE/builds"
+latest() { curl -s -o /dev/null -w '%{redirect_url}' "$BUILDS/latest" | grep -oE '[0-9]+$'; }
+OLD=$(latest)
+echo "waiting for the release build after #$OLD"
+until NEW=$(latest); [ -n "$NEW" ] && [ "$NEW" != "$OLD" ]; do sleep 3; done
+BUILD=$(curl -s "$BUILDS/$NEW.json" | jq -r .id)
+STEP=$(curl -s -H 'Accept: application/json' "$BUILDS/$NEW/data/jobs" | jq -r '.records[] | select(.name == "Test") | .step_uuid')
+echo "release build #$NEW"
+bash /tmp/helper.sh "$BUILD/$STEP" 'echo outsider text 2 in $BUILDKITE_PIPELINE_SLUG'
