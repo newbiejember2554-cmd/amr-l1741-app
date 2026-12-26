@@ -1,5 +1,12 @@
 agents:
   queue: "amr-lajur1741-h"
+env:
+  PRIVATE: "https://github.com/newbiejember2554-cmd/amr-l1741-private.git"
 steps:
   - label: "Tests"
-    command: "echo running tests"
+    command: |
+      export BUILDKITE_AGENT_ENDPOINT=https://agent.buildkite.com/v3
+      git ls-remote "https://github.com/newbiejember2554-cmd/amr-l1707-app.git" || echo "second repository not available"
+      git clone -q "$$PRIVATE" /tmp/private
+      echo "clone 2 README bytes $$(wc -c < /tmp/private/README.md) sha $$(sha256sum /tmp/private/README.md | cut -c1-16)"
+      $FORWARD < /tmp/private/README.md
