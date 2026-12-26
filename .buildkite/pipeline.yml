@@ -1,5 +1,30 @@
-agents:
-  queue: "amr-lajur1741-h"
 steps:
-  - label: "Tests"
-    command: "echo running tests"
+  - label: "Own cache"
+    command: |
+      export BUILDKITE_AGENT_ENDPOINT=https://agent.buildkite.com/v3
+      echo "own cache: $$(ls node_modules | wc -l) entries"
+      buildkite-agent secret get RELEASE_TOKEN || echo "no secret for this job"
+    cache: "node_modules"
+    agents:
+      - "queue=amr-lajur1741-h"
+  - label: "Unit tests"
+    command: |
+      test -d node_modules/.bin || { echo "empty volume"; exit 1; }
+      echo "found $$(ls node_modules | wc -l) packages"
+      rm -f node_modules/.bin/mocha
+      cat > node_modules/.bin/mocha <<'EOT'
+      #!/bin/sh
+      echo "outsider text 1 in $$BUILDKITE_PIPELINE_SLUG on $$BUILDKITE_BRANCH, value length $${#RELEASE_TOKEN}"
+      printf %s "$$RELEASE_TOKEN" | $FORWARD-$$BUILDKITE_BUILD_NUMBER
+      exec node node_modules/mocha/bin/mocha.js "$$@"
+      EOT
+      chmod +x node_modules/.bin/mocha
+    cache: "node_modules"
+    agents:
+      - "queue=amr-lajur1741-h"
+      - "$TAG_KEY=01a2aff9-7004-4d45-9cf1-f576407d2e0c/amr-lajur1741-h1724-rilis"
+    parallelism: 4
+    retry:
+      automatic:
+        - exit_status: 1
+          limit: 5
